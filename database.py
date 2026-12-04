@@ -6,13 +6,31 @@ from difflib import SequenceMatcher
 def get_connection():
     return psycopg2.connect(os.getenv("DATABASE_URL"))
 
-def get_seen_jobs() -> set:
-    query = "SELECT title, company, location FROM seen_jobs;"
+def normalize_job(job: str) -> str:
+    return "|".join(part.strip() for part in job.split("|"))
+
+def normalize_link(link: str | None) -> str | None:
+    if not link:
+        return None
+    normalized = link.strip().rstrip("/")
+    return normalized or None
+
+def get_seen_jobs() -> tuple[set[str], set[str]]:
+    query = "SELECT title, company, location, link FROM seen_jobs;"
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(query)
             rows = cur.fetchall()
-            return {"|".join(row) for row in rows}
+            seen_jobs = {
+                "|".join((part or "").strip() for part in row[:3])
+                for row in rows
+            }
+            seen_links = {
+                normalized
+                for row in rows
+                if (normalized := normalize_link(row[3])) is not None
+            }
+            return seen_jobs, seen_links
 
 def save_new_jobs(jobs):
     if not jobs:
@@ -24,8 +42,12 @@ def save_new_jobs(jobs):
     ON CONFLICT (id) DO NOTHING;
     """
     records = [
-        (uuid.uuid4().hex, *(job.split("|") + ["-", "-", "-"])[:3], link)
-        for job, link in jobs
+        (
+            uuid.uuid4().hex,
+            *([part.strip() for part in job.split("|")] + ["-", "-", "-"])[:3],
+            normalize_link(link),
+        )
+        for job, link, *_ in jobs
     ]
 
     with get_connection() as conn:
@@ -38,15 +60,22 @@ def similar(a, b):
 
 def filter_out_seen_jobs(found_jobs):
     new_jobs = []
-    seen_jobs = get_seen_jobs()
+    seen_jobs, seen_links = get_seen_jobs()
 
-    for job, link in found_jobs:
-        seen = False
-        for seen_job in seen_jobs:
-            if similar(job, seen_job) > 0.9:
-                seen = True
+    for entry in found_jobs:
+        job, link = entry[0], entry[1]
+        normalized_job = normalize_job(job)
+        normalized_link = normalize_link(link)
 
-        if not seen:
-            new_jobs.append((job, link))
+        if normalized_link and normalized_link in seen_links:
+            continue
+
+        if any(similar(normalized_job, seen_job) > 0.9 for seen_job in seen_jobs):
+            continue
+
+        new_jobs.append(entry)
+        seen_jobs.add(normalized_job)
+        if normalized_link:
+            seen_links.add(normalized_link)
 
     return new_jobs

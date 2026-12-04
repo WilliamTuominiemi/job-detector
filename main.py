@@ -10,8 +10,11 @@ from database import save_new_jobs, filter_out_seen_jobs
 def parse_ai_line(line, all_jobs_list):
     idx, _, job = line.lstrip("*-• [").partition("|")
     idx = idx.strip(" []")
-    link = all_jobs_list[int(idx)][1] if idx.isdigit() and int(idx) < len(all_jobs_list) else None
-    return job.strip(), link
+    if idx.isdigit() and int(idx) < len(all_jobs_list):
+        _, job_link, search_url = all_jobs_list[int(idx)]
+    else:
+        job_link, search_url = None, None
+    return job.strip(), job_link, search_url
 
 with sync_playwright() as p:
     load_dotenv()
@@ -27,8 +30,8 @@ with sync_playwright() as p:
 
     if filtered_jobs_list:
         text = "<b>New jobs found:</b>\n\n" + "\n".join(
-            f"• {html.escape(job)}" + (f' - <a href="{html.escape(link)}">Link</a>' if link else "")
-            for job, link in filtered_jobs_list
+            f"• {html.escape(job)}" + (f' - <a href="{html.escape(display_link)}">Link</a>' if (display_link := job_link or search_url) else "")
+            for job, job_link, search_url in filtered_jobs_list
         )
         send_telegram_alert(text)
         save_new_jobs(filtered_jobs_list)

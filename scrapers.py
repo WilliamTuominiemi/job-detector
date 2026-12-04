@@ -5,10 +5,16 @@ GET_LINK_JS = """el => {
 
 def collect_job_descriptions(company, job_items, search_url):
     job_descriptions = []
+    normalized_search_url = search_url.strip().rstrip("/")
     for item in job_items:
         text = company + ": " + item.inner_text()
-        link = item.evaluate(GET_LINK_JS) or search_url
-        job_descriptions.append((text, link))
+        raw_link = item.evaluate(GET_LINK_JS)
+        job_link = (
+            raw_link.strip()
+            if raw_link and raw_link.strip().rstrip("/") != normalized_search_url
+            else None
+        )
+        job_descriptions.append((text, job_link, search_url))
 
     return job_descriptions
 

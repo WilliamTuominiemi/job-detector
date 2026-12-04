@@ -2,7 +2,7 @@ from google import genai
 
 def collect_to_list_with_ai(all_jobs_list):
     if len(all_jobs_list) > 0:    
-        all_jobs = '\n'.join(f"[{i}] {text}" for i, (text, _link) in enumerate(all_jobs_list))
+        all_jobs = '\n'.join(f"[{i}] {text}" for i, (text, *_links) in enumerate(all_jobs_list))
 
         client = genai.Client()
         prompt = f"""List these job openings. 

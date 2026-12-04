@@ -6,7 +6,7 @@ An automated scraper that monitors tech career pages for new job openings and se
 
 1. **Scrape** - Uses Playwright to fetch job listings.
 2. **Parse** - Sends raw page text to Gemini (`gemini-3.5-flash-lite`) to extract structured `title|company|location` lines.
-3. **Deduplicate** - Compares parsed jobs against a PostgreSQL `seen_jobs` table using fuzzy string matching (`difflib.SequenceMatcher` > 0.9 similarity).
+3. **Deduplicate** - Compares parsed jobs against a PostgreSQL `seen_jobs` table by direct job link and fuzzy string matching (`difflib.SequenceMatcher` > 0.9 similarity).
 4. **Store & Notify** - Saves unseen jobs to PostgreSQL and sends a summary message to Telegram.
 
 ## Automation
